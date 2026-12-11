@@ -344,13 +344,19 @@ class ObsGit(object):
         cmd = [ 'git', '-C', outdir, 'checkout', '-q', branch]
         self.run_cmd(cmd, fatal="git checkout", env=env)
         if include_submodules:
-            cmd = [ 'git', '-C', outdir, 'submodule', 'init' ]
-            self.run_cmd(cmd, fatal="git submodule init", env=env)
-            cmd = [ 'git', '-C', outdir, 'submodule', 'update', '--recursive' ]
             if self.subdir:
+                # only the submodules below the requested sub-directory matter.
+                # the --init is needed here as git would otherwise just skip
+                # not yet initialized submodules, also the nested ones.
                 self.verify_subdir(self.subdir)
-                cmd += [ self.subdir ]
-            self.run_cmd(cmd, fatal="git submodule update", env=env)
+                cmd = [ 'git', '-C', outdir, 'submodule', 'update', '--init', '--recursive' ]
+                cmd += [ '--', self.subdir ]
+                self.run_cmd(cmd, fatal="git submodule update", env=env)
+            else:
+                cmd = [ 'git', '-C', outdir, 'submodule', 'init' ]
+                self.run_cmd(cmd, fatal="git submodule init", env=env)
+                cmd = [ 'git', '-C', outdir, 'submodule', 'update', '--recursive' ]
+                self.run_cmd(cmd, fatal="git submodule update", env=env)
 
     def do_clone_commit(self, outdir: str, include_submodules: bool=False) -> None:
         assert self.revision, "no revision is set but do_clone_commit was called"
