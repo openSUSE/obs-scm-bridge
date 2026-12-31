@@ -61,6 +61,18 @@ class ProjectScanner(object):
         if not os.path.isdir(fromdir):
             self._die(f"subdir {subdir} does not exist")
 
+    def _find_submodule(self, path):
+        match = None
+        for root in self.gsmpath:
+            if path == root or path.startswith(root + '/'):
+                if match is None or len(root) > len(match):
+                    match = root
+        if match is None:
+            return None
+        if path == match:
+            return match, ''
+        return match, path[len(match) + 1:]
+
     def list_packages(self, subdir=''):
         result = []
         if subdir:
@@ -113,10 +125,14 @@ class ProjectScanner(object):
             elif os.path.isdir(fname):
                 if (subdir + name + '/') in self.processed:
                     continue            # already handled in _subdir loop
-                if (subdir + name) in self.gsmpath:
-                    result.append((name, subdir + name, 'submodule', self.gsmpath[subdir + name]))
+                path = subdir + name
+                submodule = self._find_submodule(path)
+                if submodule:
+                    root, rel = submodule
+                    section, config = self.gsmpath[root]
+                    result.append((name, path, 'submodule', (section, config, rel)))
                 else:
-                    result.append((name, subdir + name, 'subdirectory', None))
+                    result.append((name, path, 'subdirectory', None))
                 self.processed[name] = True
 
         return result
