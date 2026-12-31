@@ -709,15 +709,20 @@ class ObsGit(object):
         return revision
 
     def process_package_submodule(self, name: str, path: str, info) -> None:
-        (section, config) = info
+        (section, config, rel) = info
         urlstr = config['url']
         if not urlstr:
             self.die(f"url not defined for submodule {section}")
-        revision = self.get_submodule_revision(path)
+        root = path[:-len(rel) - 1] if rel else path
+        revision = self.get_submodule_revision(root)
 
         # write xml file and register the module
         url = list(urllib.parse.urlparse(urlstr))
         url[5] = revision
+        if rel:
+            query = urllib.parse.parse_qs(url[4], keep_blank_values=True)
+            query['subdir'] = [rel]
+            url[4] = urllib.parse.urlencode(query, doseq=True)
         if 'branch' in config:
             query = urllib.parse.parse_qs(url[4], keep_blank_values=True)
             query['trackingbranch'] = [config['branch']]
@@ -787,7 +792,7 @@ class ObsGit(object):
     def generate_project_files(self) -> None:
         clonedir = tempfile.mkdtemp(prefix="obs-scm-bridge")
         self.clonedir = clonedir
-        self.do_clone(clonedir)
+        self.do_clone(clonedir, include_submodules=True)
         if self.subdir:
             self.check_subdir(self.subdir)
         if not os.path.isdir(self.outdir):
